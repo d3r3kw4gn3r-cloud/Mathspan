@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0a0f">
+<title>Math Span</title>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #14141e;
+    --surface2: #1e1e2e;
+    --accent: #4f8ef7;
+    --accent2: #2ecc71;
+    --danger: #e74c3c;
+    --amber: #f0a500;
+    --text: #e8e8f0;
+    --muted: #6b6b8a;
+    --border: rgba(255,255,255,0.08);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', system-ui, sans-serif;
+    overflow: hidden;
+    touch-action: manipulation;
+  }
+  #app {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    padding: env(safe-area-inset-top, 12px) 16px env(safe-area-inset-bottom, 12px);
+    gap: 8px;
+  }
+
+  /* Header */
+  #header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-top: 4px; flex-shrink: 0;
+  }
+  #title { font-size: 13px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  #header-right { display: flex; align-items: center; gap: 8px; }
+  .icon-btn {
+    width: 32px; height: 32px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--surface2);
+    color: var(--muted); font-size: 15px;
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+
+  /* Mode tabs */
+  #mode-tabs {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex-shrink: 0;
+  }
+  .mode-tab {
+    height: 38px; border-radius: 10px;
+    border: 1.5px solid var(--border); background: var(--surface2);
+    color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .mode-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .mode-tab:disabled { opacity: 0.4; pointer-events: none; }
+
+  /* Scores */
+  #scores { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex-shrink: 0; }
+  .score-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 8px 14px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .score-label { font-size: 11px; color: var(--muted); font-weight: 500; letter-spacing: 0.05em; text-transform: uppercase; }
+  .score-val { font-size: 18px; font-weight: 700; color: var(--text); }
+
+  /* Stage */
+  #stage {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    min-height: 0; gap: 12px; width: 100%;
+  }
+
+  /* Math box */
+  #math-box {
+    width: 100%; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 16px;
+    padding: 16px; display: none; flex-direction: column; gap: 12px;
+  }
+  #math-box.visible { display: flex; }
+  #math-problem { font-size: 26px; font-weight: 700; color: var(--text); text-align: center; }
+  #answer-display {
+    min-height: 44px; background: var(--surface2);
+    border: 1.5px solid var(--border); border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px; font-weight: 700; color: var(--accent);
+    letter-spacing: 2px;
+  }
+  #answer-display.has-answer { border-color: var(--accent); }
+  #answer-display.correct { border-color: var(--accent2); color: var(--accent2); background: rgba(46,204,113,0.1); }
+  #answer-display.wrong { border-color: var(--danger); color: var(--danger); background: rgba(231,76,60,0.1); }
+
+  /* Number pad */
+  #numpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; }
+  .np-btn {
+    height: 48px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--surface2);
+    color: var(--text); font-size: 20px; font-weight: 600; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.08s, transform 0.06s;
+    touch-action: manipulation;
+  }
+  .np-btn:active { transform: scale(0.94); background: var(--surface); }
+  .np-btn.np-submit {
+    background: var(--accent); color: #fff; border-color: var(--accent);
+    font-size: 14px; font-weight: 700;
+  }
+  .np-btn.np-submit:disabled { opacity: 0.35; pointer-events: none; }
+  .np-btn.np-back { font-size: 16px; }
+
+  /* Letter flash */
+  #letter-box { width: 100%; text-align: center; display: none; }
+  #letter-box.visible { display: block; }
+  #letter-big { font-size: 80px; font-weight: 800; color: var(--accent); line-height: 1; }
+  #letter-sub { font-size: 13px; color: var(--muted); margin-top: 6px; }
+
+  /* Recall */
+  #recall-box { width: 100%; display: none; flex-direction: column; gap: 10px; align-items: center; }
+  #recall-box.visible { display: flex; }
+  #recall-prompt { font-size: 14px; color: var(--muted); text-align: center; }
+  #recall-slots { display: flex; gap: 7px; flex-wrap: wrap; justify-content: center; }
+  .recall-slot {
+    width: 36px; height: 36px; border-radius: 8px;
+    background: var(--surface2); border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px; font-weight: 700; color: var(--accent);
+  }
+  .recall-slot.filled { border-color: var(--accent); }
+  .recall-slot.correct { background: rgba(46,204,113,0.15); border-color: var(--accent2); color: var(--accent2); }
+  .recall-slot.wrong { background: rgba(231,76,60,0.12); border-color: var(--danger); color: var(--danger); }
+  #letter-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; width: 100%; }
+  .letter-choice {
+    height: 48px; border-radius: 10px;
+    border: 1.5px solid var(--border); background: var(--surface);
+    color: var(--text); font-size: 18px; font-weight: 700; cursor: pointer;
+    touch-action: manipulation; transition: background 0.1s, transform 0.08s;
+  }
+  .letter-choice:active { transform: scale(0.95); }
+  .letter-choice.selected { background: rgba(79,142,247,0.18); border-color: var(--accent); color: var(--accent); }
+  .letter-choice.disabled-state { opacity: 0.3; pointer-events: none; }
+  #recall-clear-btn {
+    width: 100%; height: 42px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--surface2);
+    color: var(--muted); font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  #recall-submit-btn {
+    width: 100%; height: 48px; border-radius: 12px;
+    border: none; background: var(--accent); color: #fff;
+    font-size: 16px; font-weight: 700; cursor: pointer;
+  }
+  #recall-submit-btn:disabled { opacity: 0.35; }
+
+  /* Idle */
+  #idle-box { text-align: center; display: none; flex-direction: column; align-items: center; gap: 8px; }
+  #idle-box.visible { display: flex; }
+  #idle-msg { font-size: 14px; color: var(--muted); padding: 0 12px; line-height: 1.6; }
+  #set-progress { font-size: 12px; color: var(--muted); }
+
+  /* History */
+  #history-box { width: 100%; display: none; flex-direction: column; gap: 8px; }
+  #history-box.visible { display: flex; }
+  #history-title { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+  #history-list { display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow-y: auto; }
+  .history-row {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 8px 12px; font-size: 13px;
+  }
+  .history-date { color: var(--muted); }
+  .history-span { font-weight: 700; color: var(--accent); font-size: 15px; }
+  .history-math { color: var(--muted); font-size: 12px; }
+  #chart-wrap { width: 100%; }
+  canvas#span-chart { width: 100%; height: 80px; border-radius: 10px; }
+
+  /* Start btn */
+  #start-btn {
+    width: 100%; height: 52px; border-radius: 14px;
+    border: none; background: var(--accent); color: #fff;
+    font-size: 17px; font-weight: 700; cursor: pointer; flex-shrink: 0;
+    transition: opacity 0.15s, transform 0.1s;
+  }
+  #start-btn:active { transform: scale(0.98); opacity: 0.9; }
+  #start-btn.disabled-state { opacity: 0.4; pointer-events: none; }
+
+  /* Settings overlay */
+  #settings-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7); z-index: 100;
+    align-items: flex-end; justify-content: center;
+  }
+  #settings-overlay.visible { display: flex; }
+  #settings-panel {
+    width: 100%; max-width: 480px;
+    background: var(--surface); border-radius: 20px 20px 0 0;
+    padding: 20px 20px calc(env(safe-area-inset-bottom, 0px) + 20px);
+    display: flex; flex-direction: column; gap: 16px;
+  }
+  #settings-panel h2 { font-size: 16px; font-weight: 600; color: var(--text); }
+  .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .setting-label { font-size: 14px; color: var(--text); flex: 1; }
+  .setting-sub { font-size: 11px; color: var(--muted); display: block; margin-top: 1px; }
+  .setting-control { display: flex; align-items: center; gap: 6px; }
+  .lvl-btn-s {
+    width: 28px; height: 28px; border-radius: 50%;
+    border: 1px solid var(--border); background: var(--surface2);
+    color: var(--text); font-size: 16px;
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .lvl-btn-s:disabled { opacity: 0.25; pointer-events: none; }
+  .lvl-val { font-size: 14px; font-weight: 700; color: var(--accent); min-width: 80px; text-align: center; }
+  .seg-btn {
+    height: 32px; padding: 0 12px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--surface2);
+    color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .seg-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .setting-divider { height: 1px; background: var(--border); }
+  #settings-close {
+    width: 100%; height: 48px; border-radius: 12px;
+    border: 1px solid var(--border); background: var(--surface2);
+    color: var(--text); font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 4px;
+  }
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<!-- Settings -->
+<div id="settings-overlay">
+  <div id="settings-panel">
+    <h2>Settings</h2>
+
+    <div class="setting-row">
+      <div>
+        <span class="setting-label">Math difficulty</span>
+        <span class="setting-sub">Applies to both modes</span>
+      </div>
+      <div class="setting-control">
+        <button class="lvl-btn-s" id="math-lvl-down">−</button>
+        <span class="lvl-val" id="math-lvl-label">Level 1</span>
+        <button class="lvl-btn-s" id="math-lvl-up">+</button>
+      </div>
+    </div>
+
+    <div class="setting-row" id="adaptive-span-row">
+      <div>
+        <span class="setting-label">Span difficulty (Mode 1)</span>
+        <span class="setting-sub">Letters per set</span>
+      </div>
+      <div class="setting-control">
+        <button class="seg-btn active" id="span-auto-btn">Auto</button>
+        <button class="seg-btn" id="span-manual-btn">Manual</button>
+      </div>
+    </div>
+
+    <div class="setting-row" id="span-manual-row">
+      <span class="setting-label">Starting span size</span>
+      <div class="setting-control">
+        <button class="lvl-btn-s" id="span-lvl-down">−</button>
+        <span class="lvl-val" id="span-lvl-val">3</span>
+        <button class="lvl-btn-s" id="span-lvl-up">+</button>
+      </div>
+    </div>
+
+    <div class="setting-divider"></div>
+
+    <div class="setting-row">
+      <div>
+        <span class="setting-label">Mode 2 starting span</span>
+        <span class="setting-sub">Progressive mode begins at</span>
+      </div>
+      <div class="setting-control">
+        <button class="lvl-btn-s" id="prog-span-down">−</button>
+        <span class="lvl-val" id="prog-span-val">3</span>
+        <button class="lvl-btn-s" id="prog-span-up">+</button>
+      </div>
+    </div>
+
+    <button id="settings-close" onclick="closeSettings()">Done</button>
+  </div>
+</div>
+
+<div id="app">
+  <div id="header">
+    <span id="title">Math Span</span>
+    <div id="header-right">
+      <button class="icon-btn" id="history-btn" title="History">📊</button>
+      <button class="icon-btn" id="cog-btn">⚙️</button>
+      <button class="icon-btn" id="fs-btn">⛶</button>
+    </div>
+  </div>
+
+  <div id="mode-tabs">
+    <button class="mode-tab active" id="tab-mode1" onclick="switchMode(1)">Mode 1 — Adaptive</button>
+    <button class="mode-tab" id="tab-mode2" onclick="switchMode(2)">Mode 2 — Progressive</button>
+  </div>
+
+  <div id="scores">
+    <div class="score-card">
+      <span class="score-label">Math acc.</span>
+      <span class="score-val" id="math-score">—</span>
+    </div>
+    <div class="score-card">
+      <span class="score-label" id="span-label">Span acc.</span>
+      <span class="score-val" id="span-score">—</span>
+    </div>
+  </div>
+
+  <div id="stage">
+
+    <div id="math-box">
+      <div id="math-problem">3 × 4 + 7</div>
+      <div id="answer-display">—</div>
+      <div id="numpad"></div>
+    </div>
+
+    <div id="letter-box">
+      <div id="letter-big">F</div>
+      <div id="letter-sub">Remember this letter</div>
+    </div>
+
+    <div id="recall-box">
+      <div id="recall-prompt">Tap the letters in order</div>
+      <div id="recall-slots"></div>
+      <div id="letter-grid"></div>
+      <button id="recall-clear-btn" onclick="clearRecall()">Clear</button>
+      <button id="recall-submit-btn" onclick="submitRecall()" disabled>Submit</button>
+    </div>
+
+    <div id="idle-box">
+      <div id="idle-msg">Press Start to begin.</div>
+      <div id="set-progress"></div>
+    </div>
+
+    <div id="history-box">
+      <div id="history-title">Session History</div>
+      <div id="chart-wrap"><canvas id="span-chart"></canvas></div>
+      <div id="history-list"></div>
+    </div>
+
+  </div>
+
+  <button id="start-btn" onclick="startSession()">Start</button>
+</div>
+
+<script>
+// ── Constants ──────────────────────────────────────────────────────────────
+const RECALL_LETTERS = ['F','H','J','K','L','N','P','Q','R','S','T','Y'];
+const SETS_PER_SESSION = 5;
+const STORAGE_KEY = 'mathspan_history';
+
+// Math levels
+// Each level: { ops, aRange, bRange, thirdRange, thirdOps }
+// Problem format: A op1 B op2 C
+const MATH_LEVELS = [
+  { label: 'Level 1', aRange:[2,5],  bRange:[2,5],  cRange:[1,9],  op1:['×'],         op2:['+','−'] },
+  { label: 'Level 2', aRange:[2,9],  bRange:[2,9],  cRange:[1,9],  op1:['×'],         op2:['+','−'] },
+  { label: 'Level 3', aRange:[2,9],  bRange:[2,5],  cRange:[1,9],  op1:['×','÷'],     op2:['+','−'] },
+  { label: 'Level 4', aRange:[2,9],  bRange:[2,9],  cRange:[1,9],  op1:['×','÷'],     op2:['+','−'] },
+  { label: 'Level 5', aRange:[2,12], bRange:[2,9],  cRange:[1,12], op1:['×','÷'],     op2:['+','−'] },
+  { label: 'Level 6', aRange:[2,15], bRange:[2,12], cRange:[1,15], op1:['×','÷','+'], op2:['+','−','×'] },
+];
+
+// ── State ──────────────────────────────────────────────────────────────────
+let mode = 1;           // 1 = adaptive, 2 = progressive
+let mathLevelIdx = 1;   // 0-indexed
+let spanSize = 3;       // current span size
+let spanMode = 'auto';  // 'auto' | 'manual'
+let progStartSpan = 3;  // mode 2 starting span
+let manualStartSpan = 3;
+
+let mathCorrect = 0, mathTotal = 0;
+let spanCorrect = 0, spanTotal = 0;
+let maxSpanReached = 0;
+
+let currentSetLetters = [];
+let recallAnswer = [];
+let setsDone = 0;
+let trialInSet = 0;
+let phase = 'idle';
+let currentMath = null;
+let answerStr = '';
+let mathAnswered = false;
+let recentSpanPcts = [], recentMathPcts = [];
+
+// ── DOM ────────────────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+
+function showPhase(name) {
+  ['math-box','letter-box','recall-box','idle-box','history-box'].forEach(id => {
+    $(id).classList.remove('visible');
+  });
+  if (name) $(name + '-box').classList.add('visible');
+}
+
+function updateScores() {
+  $('math-score').textContent = mathTotal > 0 ? Math.round(mathCorrect/mathTotal*100)+'%' : '—';
+  if (mode === 1) {
+    $('span-label').textContent = 'Span acc.';
+    $('span-score').textContent = spanTotal > 0 ? Math.round(spanCorrect/spanTotal*100)+'%' : '—';
+  } else {
+    $('span-label').textContent = 'Max span';
+    $('span-score').textContent = maxSpanReached > 0 ? maxSpanReached : '—';
+  }
+}
+
+// ── Math generation ────────────────────────────────────────────────────────
+function randInt(min, max) { return Math.floor(Math.random()*(max-min+1))+min; }
+function pick(arr) { return arr[Math.floor(Math.random()*arr.length)]; }
+
+function generateMath() {
+  const cfg = MATH_LEVELS[mathLevelIdx];
+  let a, b, c, op1, op2, answer;
+  let attempts = 0;
+
+  do {
+    op1 = pick(cfg.op1);
+    op2 = pick(cfg.op2);
+    attempts++;
+
+    if (op1 === '÷') {
+      // Generate division: pick quotient and divisor, compute dividend
+      b = randInt(cfg.bRange[0], Math.min(cfg.bRange[1], 9));
+      const quotient = randInt(2, 9);
+      a = b * quotient; // a ÷ b = quotient (whole number guaranteed)
+    } else {
+      a = randInt(cfg.aRange[0], cfg.aRange[1]);
+      b = randInt(cfg.bRange[0], cfg.bRange[1]);
+    }
+
+    c = randInt(cfg.cRange[0], cfg.cRange[1]);
+
+    // Calculate step 1
+    let step1;
+    if (op1 === '×') step1 = a * b;
+    else if (op1 === '÷') step1 = a / b;
+    else if (op1 === '+') step1 = a + b;
+    else step1 = a - b;
+
+    // Calculate step 2
+    if (op2 === '+') answer = step1 + c;
+    else if (op2 === '−') answer = step1 - c;
+    else if (op2 === '×') answer = step1 * c;
+    else answer = step1 / c;
+
+  } while ((answer <= 0 || !Number.isInteger(answer) || answer > 999) && attempts < 50);
+
+  return { text: `${a} ${op1} ${b} ${op2} ${c}`, answer };
+}
+
+// ── Number pad ─────────────────────────────────────────────────────────────
+function buildNumpad() {
+  const pad = $('numpad');
+  pad.innerHTML = '';
+  const keys = ['7','8','9','4','5','6','1','2','3','⌫','0','✓'];
+  keys.forEach(k => {
+    const btn = document.createElement('button');
+    btn.className = 'np-btn' + (k === '✓' ? ' np-submit' : '') + (k === '⌫' ? ' np-back' : '');
+    btn.textContent = k;
+    if (k === '✓') btn.id = 'np-submit';
+    btn.addEventListener('touchstart', e => { e.preventDefault(); handleNumpad(k); }, { passive: false });
+    btn.addEventListener('click', () => handleNumpad(k));
+    pad.appendChild(btn);
+  });
+}
+
+function handleNumpad(k) {
+  if (phase !== 'math' || mathAnswered) return;
+  if (k === '⌫') {
+    answerStr = answerStr.slice(0, -1);
+  } else if (k === '✓') {
+    if (answerStr.length > 0) submitMath();
+    return;
+  } else {
+    if (answerStr.length >= 3) return;
+    answerStr += k;
+  }
+  const disp = $('answer-display');
+  disp.textContent = answerStr || '—';
+  disp.className = 'answer-display' + (answerStr ? ' has-answer' : '');
+  const submitBtn = $('np-submit');
+  if (submitBtn) submitBtn.disabled = answerStr.length === 0;
+}
+
+function submitMath() {
+  if (!currentMath || mathAnswered) return;
+  mathAnswered = true;
+  const userAns = parseInt(answerStr, 10);
+  const correct = userAns === currentMath.answer;
+  mathTotal++;
+  if (correct) mathCorrect++;
+  updateScores();
+  const disp = $('answer-display');
+  disp.className = 'answer-display ' + (correct ? 'correct' : 'wrong');
+  disp.textContent = answerStr;
+  setTimeout(() => startLetter(), 700);
+}
+
+// ── Math phase ─────────────────────────────────────────────────────────────
+function startMath() {
+  phase = 'math';
+  mathAnswered = false;
+  answerStr = '';
+  currentMath = generateMath();
+  $('math-problem').textContent = currentMath.text;
+  const disp = $('answer-display');
+  disp.textContent = '—';
+  disp.className = 'answer-display';
+  const submitBtn = $('np-submit');
+  if (submitBtn) submitBtn.disabled = true;
+  showPhase('math');
+}
+
+// ── Letter phase ───────────────────────────────────────────────────────────
+function startLetter() {
+  if (trialInSet >= spanSize) { startRecall(); return; }
+  phase = 'letter';
+  const letter = currentSetLetters[trialInSet];
+  $('letter-big').textContent = letter;
+  $('letter-sub').textContent = `Letter ${trialInSet+1} of ${spanSize}`;
+  showPhase('letter');
+  setTimeout(() => {
+    trialInSet++;
+    if (trialInSet < spanSize) startMath();
+    else startRecall();
+  }, 1000);
+}
+
+// ── Recall phase ───────────────────────────────────────────────────────────
+function buildRecallUI() {
+  recallAnswer = [];
+  const slotsEl = $('recall-slots');
+  slotsEl.innerHTML = '';
+  for (let i = 0; i < spanSize; i++) {
+    const s = document.createElement('div');
+    s.className = 'recall-slot';
+    s.id = 'rslot-' + i;
+    slotsEl.appendChild(s);
+  }
+  const gridEl = $('letter-grid');
+  gridEl.innerHTML = '';
+  RECALL_LETTERS.forEach(l => {
+    const btn = document.createElement('button');
+    btn.className = 'letter-choice';
+    btn.textContent = l;
+    btn.id = 'lc-' + l;
+    btn.addEventListener('touchstart', e => { e.preventDefault(); selectLetter(l); }, { passive: false });
+    btn.addEventListener('click', () => selectLetter(l));
+    gridEl.appendChild(btn);
+  });
+  $('recall-submit-btn').disabled = true;
+}
+
+function selectLetter(l) {
+  if (recallAnswer.length >= spanSize) return;
+  if (recallAnswer.includes(l)) return;
+  recallAnswer.push(l);
+  const slot = $('rslot-' + (recallAnswer.length-1));
+  if (slot) { slot.textContent = l; slot.classList.add('filled'); }
+  const btn = $('lc-' + l);
+  if (btn) btn.classList.add('selected');
+  if (recallAnswer.length === spanSize) $('recall-submit-btn').disabled = false;
+}
+
+function clearRecall() {
+  recallAnswer = [];
+  for (let i = 0; i < spanSize; i++) {
+    const slot = $('rslot-' + i);
+    if (slot) { slot.textContent=''; slot.classList.remove('filled','correct','wrong'); }
+  }
+  RECALL_LETTERS.forEach(l => {
+    const btn = $('lc-' + l);
+    if (btn) btn.classList.remove('selected');
+  });
+  $('recall-submit-btn').disabled = true;
+}
+
+function startRecall() {
+  phase = 'recall';
+  buildRecallUI();
+  showPhase('recall');
+}
+
+function submitRecall() {
+  let hits = 0;
+  for (let i = 0; i < spanSize; i++) {
+    const slot = $('rslot-' + i);
+    if (recallAnswer[i] === currentSetLetters[i]) {
+      hits++;
+      if (slot) slot.classList.add('correct');
+    } else {
+      if (slot) slot.classList.add('wrong');
+    }
+  }
+  spanTotal += spanSize;
+  spanCorrect += hits;
+  if (spanSize > maxSpanReached) maxSpanReached = spanSize;
+  updateScores();
+
+  RECALL_LETTERS.forEach(l => {
+    const btn = $('lc-' + l);
+    if (btn) btn.classList.add('disabled-state');
+  });
+  $('recall-submit-btn').disabled = true;
+  $('recall-clear-btn').style.display = 'none';
+
+  const pct = hits / spanSize;
+  setTimeout(() => {
+    setsDone++;
+    if (mode === 1) adaptSpan(pct);
+    else spanSize++; // progressive: always increase
+
+    if (setsDone >= SETS_PER_SESSION) endSession();
+    else nextSet();
+  }, 1000);
+}
+
+// ── Adaptation (Mode 1) ────────────────────────────────────────────────────
+function adaptSpan(spanPct) {
+  recentSpanPcts.push(spanPct);
+  if (recentSpanPcts.length > 3) recentSpanPcts.shift();
+  const avg = recentSpanPcts.reduce((a,b)=>a+b,0)/recentSpanPcts.length;
+  if (avg >= 0.8 && spanSize < 10) spanSize++;
+  else if (avg < 0.5 && spanSize > 3) spanSize--;
+}
+
+// ── Session flow ───────────────────────────────────────────────────────────
+function makeLetterSet() {
+  return [...RECALL_LETTERS].sort(()=>Math.random()-0.5).slice(0, spanSize);
+}
+
+function nextSet() {
+  currentSetLetters = makeLetterSet();
+  trialInSet = 0;
+  $('recall-clear-btn').style.display = '';
+  $('set-progress').textContent = `Set ${setsDone+1} of ${SETS_PER_SESSION}`;
+  showPhase('idle');
+  setTimeout(() => startMath(), 600);
+}
+
+function startSession() {
+  mathCorrect = 0; mathTotal = 0;
+  spanCorrect = 0; spanTotal = 0;
+  maxSpanReached = 0;
+  setsDone = 0;
+  recentSpanPcts = []; recentMathPcts = [];
+  spanSize = mode === 2 ? progStartSpan : (spanMode === 'manual' ? manualStartSpan : 3);
+  updateScores();
+  $('start-btn').classList.add('disabled-state');
+  $('tab-mode1').disabled = true;
+  $('tab-mode2').disabled = true;
+  $('cog-btn').style.pointerEvents = 'none';
+  $('cog-btn').style.opacity = '0.3';
+  $('history-btn').style.pointerEvents = 'none';
+  $('history-btn').style.opacity = '0.3';
+  nextSet();
+}
+
+function endSession() {
+  phase = 'idle';
+  const mathPct = mathTotal > 0 ? Math.round(mathCorrect/mathTotal*100) : 0;
+  const spanPct = mode === 1 && spanTotal > 0 ? Math.round(spanCorrect/spanTotal*100) : null;
+
+  let msg = `Session complete!<br>Math: ${mathPct}%`;
+  if (mode === 1) msg += ` · Span: ${spanPct}%`;
+  if (mode === 2) msg += ` · Max span: ${maxSpanReached}`;
+
+  $('idle-msg').innerHTML = msg;
+  $('set-progress').textContent = '';
+  showPhase('idle');
+
+  // Save to history
+  saveHistory({ mode, mathPct, spanPct, maxSpan: maxSpanReached, date: Date.now() });
+
+  $('start-btn').textContent = 'Play again';
+  $('start-btn').classList.remove('disabled-state');
+  $('tab-mode1').disabled = false;
+  $('tab-mode2').disabled = false;
+  $('cog-btn').style.pointerEvents = '';
+  $('cog-btn').style.opacity = '';
+  $('history-btn').style.pointerEvents = '';
+  $('history-btn').style.opacity = '';
+}
+
+// ── History / storage ──────────────────────────────────────────────────────
+function saveHistory(entry) {
+  let history = loadHistory();
+  history.push(entry);
+  if (history.length > 30) history = history.slice(-30);
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(history)); } catch(e) {}
+}
+
+function loadHistory() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch(e) { return []; }
+}
+
+function showHistory() {
+  const history = loadHistory();
+  const list = $('history-list');
+  list.innerHTML = '';
+
+  if (!history.length) {
+    list.innerHTML = '<div style="color:var(--muted);font-size:13px;text-align:center;padding:16px">No sessions yet</div>';
+    drawChart([]);
+    showPhase('history');
+    return;
+  }
+
+  // Show most recent first
+  [...history].reverse().forEach(h => {
+    const row = document.createElement('div');
+    row.className = 'history-row';
+    const date = new Date(h.date);
+    const dateStr = date.toLocaleDateString('en-CA', { month:'short', day:'numeric' });
+    const timeStr = date.toLocaleTimeString('en-CA', { hour:'2-digit', minute:'2-digit' });
+    const modeStr = `M${h.mode}`;
+    const spanStr = h.mode === 2 ? `Span ${h.maxSpan}` : `Span ${h.spanPct}%`;
+    row.innerHTML = `
+      <span class="history-date">${dateStr} ${timeStr} <span style="color:var(--accent);font-size:11px">${modeStr}</span></span>
+      <span class="history-math">Math ${h.mathPct}%</span>
+      <span class="history-span">${spanStr}</span>
+    `;
+    list.appendChild(row);
+  });
+
+  drawChart(history);
+  showPhase('history');
+}
+
+function drawChart(history) {
+  const canvas = $('span-chart');
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.offsetWidth || 300;
+  const h = 80;
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, w, h);
+
+  // Only mode 2 sessions have meaningful max span
+  const m2 = history.filter(h => h.mode === 2);
+  if (m2.length < 2) {
+    ctx.fillStyle = 'rgba(107,107,138,0.5)';
+    ctx.font = '12px DM Sans, system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillText('Play Mode 2 sessions to see span trend', w/2, h/2);
+    return;
+  }
+
+  const vals = m2.map(h => h.maxSpan);
+  const minV = Math.max(1, Math.min(...vals) - 1);
+  const maxV = Math.max(...vals) + 1;
+  const pad = { l: 24, r: 10, t: 8, b: 20 };
+  const chartW = w - pad.l - pad.r;
+  const chartH = h - pad.t - pad.b;
+
+  // Grid line
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(pad.l, pad.t + chartH/2);
+  ctx.lineTo(pad.l + chartW, pad.t + chartH/2);
+  ctx.stroke();
+
+  // Line
+  ctx.strokeStyle = '#4f8ef7';
+  ctx.lineWidth = 2;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  vals.forEach((v, i) => {
+    const x = pad.l + (i / (vals.length-1)) * chartW;
+    const y = pad.t + chartH - ((v - minV) / (maxV - minV)) * chartH;
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  // Dots
+  vals.forEach((v, i) => {
+    const x = pad.l + (i / (vals.length-1)) * chartW;
+    const y = pad.t + chartH - ((v - minV) / (maxV - minV)) * chartH;
+    ctx.fillStyle = '#4f8ef7';
+    ctx.beginPath();
+    ctx.arc(x, y, 3, 0, Math.PI*2);
+    ctx.fill();
+  });
+
+  // Y labels
+  ctx.fillStyle = 'rgba(107,107,138,0.8)';
+  ctx.font = '10px DM Sans, system-ui';
+  ctx.textAlign = 'right';
+  ctx.fillText(maxV, pad.l - 3, pad.t + 4);
+  ctx.fillText(minV, pad.l - 3, pad.t + chartH + 4);
+}
+
+// ── History toggle ─────────────────────────────────────────────────────────
+let historyVisible = false;
+$('history-btn').addEventListener('click', () => {
+  historyVisible = !historyVisible;
+  if (historyVisible) {
+    showHistory();
+    $('start-btn').style.display = 'none';
+  } else {
+    showPhase('idle');
+    $('start-btn').style.display = '';
+    $('idle-msg').innerHTML = 'Press Start to begin.';
+  }
+});
+
+// ── Mode switching ─────────────────────────────────────────────────────────
+function switchMode(m) {
+  mode = m;
+  $('tab-mode1').className = 'mode-tab' + (m===1?' active':'');
+  $('tab-mode2').className = 'mode-tab' + (m===2?' active':'');
+  $('title').textContent = m===1 ? 'Math Span — Adaptive' : 'Math Span — Progressive';
+  $('idle-msg').innerHTML = m===1
+    ? 'Mode 1: Math and span both adapt to your performance.'
+    : 'Mode 2: Math stays fixed. Span grows by 1 each set.';
+  updateScores();
+}
+
+// ── Settings ───────────────────────────────────────────────────────────────
+function openSettings() { $('settings-overlay').classList.add('visible'); }
+function closeSettings() { $('settings-overlay').classList.remove('visible'); }
+
+$('cog-btn').addEventListener('click', openSettings);
+
+// Math level
+$('math-lvl-up').addEventListener('click', () => {
+  if (mathLevelIdx < MATH_LEVELS.length-1) mathLevelIdx++;
+  $('math-lvl-label').textContent = MATH_LEVELS[mathLevelIdx].label;
+  $('math-lvl-down').disabled = mathLevelIdx <= 0;
+  $('math-lvl-up').disabled = mathLevelIdx >= MATH_LEVELS.length-1;
+});
+$('math-lvl-down').addEventListener('click', () => {
+  if (mathLevelIdx > 0) mathLevelIdx--;
+  $('math-lvl-label').textContent = MATH_LEVELS[mathLevelIdx].label;
+  $('math-lvl-down').disabled = mathLevelIdx <= 0;
+  $('math-lvl-up').disabled = mathLevelIdx >= MATH_LEVELS.length-1;
+});
+
+// Span mode (mode 1)
+$('span-auto-btn').addEventListener('click', () => {
+  spanMode = 'auto';
+  $('span-auto-btn').className = 'seg-btn active';
+  $('span-manual-btn').className = 'seg-btn';
+  $('span-manual-row').style.opacity = '0.4';
+  $('span-manual-row').style.pointerEvents = 'none';
+});
+$('span-manual-btn').addEventListener('click', () => {
+  spanMode = 'manual';
+  $('span-auto-btn').className = 'seg-btn';
+  $('span-manual-btn').className = 'seg-btn active';
+  $('span-manual-row').style.opacity = '1';
+  $('span-manual-row').style.pointerEvents = '';
+});
+
+// Span size manual
+$('span-lvl-up').addEventListener('click', () => {
+  if (manualStartSpan < 10) manualStartSpan++;
+  $('span-lvl-val').textContent = manualStartSpan;
+});
+$('span-lvl-down').addEventListener('click', () => {
+  if (manualStartSpan > 2) manualStartSpan--;
+  $('span-lvl-val').textContent = manualStartSpan;
+});
+
+// Mode 2 starting span
+$('prog-span-up').addEventListener('click', () => {
+  if (progStartSpan < 8) progStartSpan++;
+  $('prog-span-val').textContent = progStartSpan;
+});
+$('prog-span-down').addEventListener('click', () => {
+  if (progStartSpan > 2) progStartSpan--;
+  $('prog-span-val').textContent = progStartSpan;
+});
+
+// Fullscreen
+$('fs-btn').addEventListener('click', () => {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(()=>{});
+  else document.exitFullscreen();
+});
+
+// ── Init ───────────────────────────────────────────────────────────────────
+buildNumpad();
+switchMode(1);
+$('span-manual-row').style.opacity = '0.4';
+$('span-manual-row').style.pointerEvents = 'none';
+showPhase('idle');
+</script>
+</body>
+</html>
